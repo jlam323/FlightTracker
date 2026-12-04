@@ -13,6 +13,9 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['maplibre-gl'],
   },
+  worker: {
+    format: 'es',
+  },
   server: {
     proxy: {
       // Flightradar24 zone feed proxy to bypass CORS during local dev

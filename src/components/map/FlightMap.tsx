@@ -3,7 +3,11 @@ import DeckGL from '@deck.gl/react'
 import { WebMercatorViewport } from '@deck.gl/core'
 import Map, { Source, Layer } from 'react-map-gl/maplibre'
 import * as maplibregl from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
+
+// Point MapLibre GL v6 to the Vite-bundled worker so production/subdirectory deploys never 404
+maplibregl.setWorkerUrl(maplibreWorkerUrl)
 import { Flight, FlightArc, Airport, MapTheme } from '../../types/flight'
 import {
   AirportMetar,
