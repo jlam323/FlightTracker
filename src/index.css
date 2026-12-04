@@ -14,6 +14,19 @@ body,
   color: #f3f4f6;
 }
 
+/* Ensure deck.gl v9 widget/tooltip container overlays the map canvas accurately */
+.deck-widgets-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.deck-tooltip {
+  background: transparent !important;
+  padding: 0 !important;
+}
+
 /* Custom scrollbars for side panels */
 ::-webkit-scrollbar {
   width: 6px;

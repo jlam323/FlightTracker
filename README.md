@@ -1,6 +1,6 @@
 # Flight Tracker
 
-A real-time commercial flight radar and airspace visualization app built with React 19, TypeScript, Deck.gl, and MapLibre GL. It renders live flight locations, route arcs, and airport operations across North America and global airspace.
+A real-time commercial flight radar and airspace visualization app built with React 19, TypeScript, Deck.gl, and MapLibre GL. It renders live flight locations, route arcs, airport operations, and aviation weather overlays across North America and global airspace.
 
 ![Flight Tracker Dashboard](docs/dashboard-view.png)
 
@@ -45,6 +45,13 @@ Clicking any of the 280+ supported commercial airports opens a dedicated hub pan
 * **Pinned Flights Only**: Isolate your active watchlist on the map.
 * **Airport-Context Filtering**: Opening an airport automatically focuses relevant filters and enables inline filtering within the airport drawer.
 
+### 5. Weather Overlay
+A toggle in the bottom-left toolbar renders live aviation relevant weather data.
+* **Precipitation Radar**: Live Doppler reflectivity tiles combining **IEM / NOAA NEXRAD** (US & southern Canada) and **Environment Canada MSC GeoMet** (central & northern Canada), with **RainViewer** global coverage.
+* **Animated Jet Stream (34,000 ft / 250 hPa)**: Airstream particles from data provided from **Open-Meteo (GFS)**, illustrating jet-stream direction and speed (25 kt to 135+ kt cores) across commercial cruising altitudes.
+* **Degraded Airport Weather (METARs)**: Live **NOAA Aviation Weather Center** surface observations highlight degraded hubs (`MVFR`, `IFR`, `LIFR`). Hovering any airport displays its flight category, temperature, surface wind, and visibility.
+
+![Weather Render](docs/weather-view.png)
 ---
 
 ## Data Pipeline Architecture
@@ -62,6 +69,11 @@ The app uses a 3-tier fallback pipeline to guarantee continuous radar display:
 2. **Secondary Feed (OpenSky Network)**: Direct ADS-B state vectors within regional bounding boxes.
 3. **Fallback Simulation**: If live feeds are unreachable or rate-limited, the system falls back to an offline simulated feed that advances aircraft along Great-Circle routes.
 
+#### Weather Data Pipeline (Lazy-Loaded)
+When the weather overlay is enabled, data loads progressively in two priority waves (US & Canada first, then Rest of World):
+* **Proxied Feeds (`/api/weather`)**: **NOAA AWC** airport METARs and **Open-Meteo** 250 hPa GFS wind grids are routed through Vercel Edge / Vite proxies with edge caching.
+* **Direct Raster Tiles (MapLibre GL)**: **IEM NEXRAD**, **Environment Canada GeoMet**, and conditional **RainViewer** tiles stream directly into MapLibre viewport-by-viewport.
+
 ---
 
 ## Tech Stack
@@ -70,7 +82,8 @@ The app uses a 3-tier fallback pipeline to guarantee continuous radar display:
 * **Build Tool**: Vite 8
 * **Styling**: Tailwind CSS v4, Lucide Icons
 * **Map Engine**: Deck.gl v9 (`IconLayer`, `ArcLayer`, `ScatterplotLayer`, `TextLayer`), MapLibre GL
-* **Map Tiles**: Carto Dark Matter
+* **Map Tiles**: Carto Dark Matter & Positron (dark/light toggle)
+* **Weather Data**: NOAA AWC (METARs), Open-Meteo GFS (Jet Stream), IEM NEXRAD, Environment Canada GeoMet, RainViewer
 * **Linter**: Oxlint
 * **Deployment**: Vercel (Edge Functions + Static SPA)
 
@@ -81,21 +94,23 @@ The app uses a 3-tier fallback pipeline to guarantee continuous radar display:
 ```
 ├── api/
 │   ├── fr24.ts                # Vercel Edge proxy for Flightradar24 feed
-│   └── opensky.ts             # Vercel Edge proxy for OpenSky Network
+│   ├── opensky.ts             # Vercel Edge proxy for OpenSky Network
+│   └── weather.ts             # Vercel Edge proxy for NOAA AWC METARs & Open-Meteo wind
 ├── src/
 │   ├── api/                   # Client-side API fetchers and fallback data
 │   │   ├── flightApi.ts       # Feed orchestrator & FR24 client
 │   │   ├── openSkyApi.ts      # OpenSky Network ADS-B client
+│   │   ├── weatherApi.ts      # Progressive US/CA-first weather & wind fetcher
 │   │   └── mockData.ts        # Offline simulation dataset
 │   ├── components/
 │   │   ├── header/            # Top toolbar, search bar, state filters
-│   │   ├── map/               # Deck.gl map, camera controls, custom layers
+│   │   ├── map/               # Deck.gl map, camera controls, wind overlay, weather legend
 │   │   │   └── layers/        # Modularized Deck.gl layer definitions
 │   │   └── sidebar/           # Flight and airport detail drawers
 │   ├── data/
 │   │   ├── airlines.ts        # Airline registry and callsign prefix mapping
 │   │   └── airports.ts        # 280+ commercial airports with IATA/ICAO indexing
-│   ├── hooks/                 # Flight polling and pinned state hooks
+│   ├── hooks/                 # Flight polling, lazy weather feed, and pinned state hooks
 │   ├── services/
 │   │   ├── filterService.ts   # Multi-filter execution engine
 │   │   └── flightProcessor.ts # Normalization and Great-Circle arc generator

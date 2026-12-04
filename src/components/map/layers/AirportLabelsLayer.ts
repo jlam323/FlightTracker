@@ -29,8 +29,8 @@ export function createAirportLabelsLayer({
   onHoverAirport,
 }: AirportLabelsLayerProps): TextLayer<Airport> | null {
   const visibleAirports = airports.filter(a => {
-    // Endpoints of selected flight or active hub filter are always shown
-    if (selectedAirportIatas.has(a.iata)) return true
+    // Endpoints of selected flight, active hub filter, or hovered airport are always shown
+    if (selectedAirportIatas.has(a.iata) || a.iata === hoveredAirportIata) return true
     if (!showAirportCodes) return false
     if (MAJOR_HUB_IATAS.has(a.iata)) return true
     if (zoom >= 6.0) return true

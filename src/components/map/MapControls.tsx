@@ -1,5 +1,5 @@
 import React from 'react'
-import { ZoomIn, ZoomOut, MapPin, Sun, Moon } from 'lucide-react'
+import { ZoomIn, ZoomOut, MapPin, Sun, Moon, CloudRain, Loader2 } from 'lucide-react'
 import { Airport, MapTheme } from '../../types/flight'
 
 interface MapControlsProps {
@@ -9,6 +9,9 @@ interface MapControlsProps {
   onToggleAirportCodes?: () => void
   mapTheme?: MapTheme
   onToggleMapTheme?: () => void
+  showWeather?: boolean
+  isLoadingWeather?: boolean
+  onToggleWeather?: () => void
   bookmarkedAirports?: Airport[]
   selectedAirportIata?: string
   onSelectAirport?: (airport: Airport) => void
@@ -22,6 +25,9 @@ export const MapControls: React.FC<MapControlsProps> = ({
   onToggleAirportCodes,
   mapTheme = 'dark',
   onToggleMapTheme,
+  showWeather = false,
+  isLoadingWeather = false,
+  onToggleWeather,
   bookmarkedAirports = [],
   selectedAirportIata,
   onSelectAirport,
@@ -139,6 +145,37 @@ export const MapControls: React.FC<MapControlsProps> = ({
             <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 flex items-center gap-1.5 font-mono">
               <span>
                 {mapTheme === 'light' ? 'Map Tiles: Light' : 'Map Tiles: Dark'}
+              </span>
+            </div>
+          </div>
+        )}
+        {onToggleWeather && (
+          <div className="relative group flex items-center">
+            <button
+              onClick={onToggleWeather}
+              className={`p-1.5 rounded-[4px] transition-all cursor-pointer border ${
+                showWeather
+                  ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                  : 'text-neutral-400 hover:text-white hover:bg-neutral-800 border-transparent'
+              }`}
+              title={showWeather ? 'Hide Aviation Weather' : 'Show Aviation Weather'}
+              aria-label={showWeather ? 'Hide Aviation Weather' : 'Show Aviation Weather'}
+              aria-pressed={showWeather}
+            >
+              {isLoadingWeather ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CloudRain className="w-3.5 h-3.5" />
+              )}
+            </button>
+            {/* Custom Tooltip */}
+            <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 flex items-center gap-1.5 font-mono">
+              <span>
+                {isLoadingWeather
+                  ? 'Loading Weather...'
+                  : showWeather
+                    ? 'Hide Weather Overlay'
+                    : 'Show Weather Overlay'}
               </span>
             </div>
           </div>

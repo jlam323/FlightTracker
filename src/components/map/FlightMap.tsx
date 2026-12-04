@@ -1,11 +1,17 @@
 import React, { useMemo, useState, useCallback } from 'react'
 import DeckGL from '@deck.gl/react'
 import { WebMercatorViewport } from '@deck.gl/core'
-import Map from 'react-map-gl/maplibre'
+import Map, { Source, Layer } from 'react-map-gl/maplibre'
 import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Flight, FlightArc, Airport, MapTheme } from '../../types/flight'
-import { ALL_AIRPORTS } from '../../data/airports'
+import {
+  AirportMetar,
+  DEFAULT_WEATHER_VISIBILITY,
+  WeatherDataset,
+  WeatherVisibilityState,
+} from '../../types/weather'
+import { ALL_AIRPORTS, getAirport } from '../../data/airports'
 import { CARTO_DARK_RASTER_STYLE, CARTO_LIGHT_RASTER_STYLE, CARTO_API_KEY } from './mapConstants'
 import {
   createCountryBordersLayer,
@@ -16,11 +22,35 @@ import {
   createAirplaneIconsLayer,
   createFlightLabelsLayer,
   createFlightOdLabelsLayer,
+  createMetarRingsLayers,
+  FLIGHT_CATEGORY_COLORS,
   getFlightPosition,
   createFlightSearchMatcher,
   shouldRenderFlight,
   getFlightOdText,
 } from './layers'
+import { WindParticleOverlay } from './WindParticleOverlay'
+
+// Wave 1 (Immediate, US + Southern Canada): IEM NOAA NEXRAD Doppler mosaic
+const NEXRAD_RADAR_TILES = [
+  'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png',
+]
+const NEXRAD_BOUNDS: [number, number, number, number] = [-130, 20, -60, 50]
+
+// Wave 1 (Immediate, Central & Northern Canada): Environment Canada MSC GeoMet 1km radar
+const CANADA_GEOMET_RADAR_TILES = [
+  'https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&request=GetMap&layers=RADAR_1KM_RRAI&styles=&format=image/png&transparent=true&width=256&height=256&crs=EPSG:3857&bbox={bbox-epsg-3857}',
+]
+const CANADA_GEOMET_BOUNDS: [number, number, number, number] = [-142, 49, -50, 72]
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
 
 interface FlightMapProps {
   flights: Flight[]
@@ -43,6 +73,9 @@ interface FlightMapProps {
   showAirportCodes?: boolean
   searchQuery?: string
   mapTheme?: MapTheme
+  showWeather?: boolean
+  weatherData?: WeatherDataset | null
+  weatherVisibility?: WeatherVisibilityState
 }
 
 export const FlightMap: React.FC<FlightMapProps> = ({
@@ -58,6 +91,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
   showAirportCodes = true,
   searchQuery,
   mapTheme = 'dark',
+  showWeather = false,
+  weatherData = null,
+  weatherVisibility = DEFAULT_WEATHER_VISIBILITY,
 }) => {
   const pinnedSet = useMemo(() => new Set(pinnedFlightIds), [pinnedFlightIds])
   const [hoveredFlightId, setHoveredFlightId] = useState<string | null>(null)
@@ -209,6 +245,35 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     setHoveredAirportIata(airport?.iata || null)
   }, [])
 
+  const handleMetarClick = useCallback(
+    (info: { object?: unknown }) => {
+      const metar = info.object as AirportMetar | undefined
+      if (!metar?.iata || !onSelectAirport) return
+      const airport = getAirport(metar.iata)
+      if (airport) {
+        onSelectAirport(airport)
+      }
+    },
+    [onSelectAirport]
+  )
+
+  const handleMetarHover = useCallback((info: { object?: unknown }) => {
+    const metar = info.object as AirportMetar | undefined
+    setHoveredAirportIata(metar?.iata || null)
+  }, [])
+
+  // Memoize METAR weather halos independently from flight hover/zoom state
+  const metarRingsLayers = useMemo(() => {
+    return createMetarRingsLayers({
+      weatherData,
+      visible: showWeather,
+      visibility: weatherVisibility,
+      hoveredAirportIata,
+      onClickMetar: handleMetarClick,
+      onHoverMetar: handleMetarHover,
+    })
+  }, [weatherData, showWeather, weatherVisibility, hoveredAirportIata, handleMetarClick, handleMetarHover])
+
   // Stack all map layers
   const layers = useMemo(() => {
     const bordersLayer = createCountryBordersLayer()
@@ -281,6 +346,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     return [
       bordersLayer,
       ...arcLayers,
+      ...metarRingsLayers,
       airportDotsLayer,
       ...(highlightRingLayer ? [highlightRingLayer] : []),
       airplaneIconLayer,
@@ -289,6 +355,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
       ...(flightOdLayer ? [flightOdLayer] : []),
     ]
   }, [
+    metarRingsLayers,
     sortedArcs,
     selectedFlightId,
     renderedAirports,
@@ -309,6 +376,26 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     handleFlightClick,
     handleFlightHover,
   ])
+
+  // Stable tile array for Wave 2 global radar (RainViewer) so MapLibre doesn't reset tiles on render
+  const globalRadarTiles = useMemo(
+    () => (weatherData?.globalRadarTileUrl ? [weatherData.globalRadarTileUrl] : null),
+    [weatherData?.globalRadarTileUrl]
+  )
+
+  // Only load Rest-of-World RainViewer tiles when camera zooms out globally or pans beyond US/Canada
+  const shouldShowGlobalRadar = Boolean(
+    showWeather &&
+      weatherVisibility.radar &&
+      globalRadarTiles &&
+      (viewState.zoom < 3.4 ||
+        viewState.longitude < -134 ||
+        viewState.longitude > -54 ||
+        viewState.latitude < 22 ||
+        viewState.latitude > 62)
+  )
+
+  const radarOpacity = mapTheme === 'light' ? 0.52 : 0.62
 
   // Attach CARTO API key to any Carto map request that needs authentication
   const transformRequest = useMemo(() => {
@@ -331,25 +418,80 @@ export const FlightMap: React.FC<FlightMapProps> = ({
         controller={{ doubleClickZoom: false, dragRotate: false }}
         layers={layers}
         pickingRadius={10}
-        getCursor={({ isHovering, isDragging }) => {
+        getCursor={({ isDragging }) => {
           if (isDragging) return 'grabbing'
-          if (isHovering) return 'pointer'
+          if (hoveredFlightId || hoveredAirportIata) return 'pointer'
           return 'default'
         }}
         getTooltip={({ object }: any) => {
           if (!object) return null
 
-          // Hovering an Airport
-          if ('iata' in object && 'city' in object) {
-            const a = object as Airport
+          // Hovering an Airport dot, Airport label, or Weather METAR halo
+          const isAirportObj = 'iata' in object && 'city' in object
+          const isMetarObj = 'iata' in object && 'flightCategory' in object
+
+          if (isAirportObj || isMetarObj) {
+            const a = isAirportObj
+              ? (object as Airport)
+              : getAirport((object as AirportMetar).iata)
+
+            const fallbackMetar = isMetarObj ? (object as AirportMetar) : undefined
+            const iataCode = a?.iata || fallbackMetar?.iata || ''
+            const airportName = a?.name || fallbackMetar?.airportName || iataCode
+            const locationLine = a
+              ? `${escapeHtml(a.city)}, ${escapeHtml(a.country)} (${escapeHtml(a.icao)})`
+              : fallbackMetar?.icao
+                ? `(${escapeHtml(fallbackMetar.icao)})`
+                : ''
+
+            const metar =
+              fallbackMetar ||
+              (showWeather && weatherVisibility.metar
+                ? weatherData?.metarByIata[iataCode.toUpperCase()]
+                : undefined)
+
+            const isDegradedMetar = Boolean(metar && metar.flightCategory !== 'VFR')
+            const borderAccent = isDegradedMetar && metar
+              ? `${FLIGHT_CATEGORY_COLORS[metar.flightCategory].hex}99`
+              : 'rgba(56, 189, 248, 0.5)'
+
+            let metarBlock = ''
+            if (metar) {
+              const catInfo = FLIGHT_CATEGORY_COLORS[metar.flightCategory]
+              const windPart =
+                metar.windSpeedKt !== undefined
+                  ? `${metar.windDir ?? 'VRB'}° ${metar.windSpeedKt}${metar.windGustKt ? `G${metar.windGustKt}` : ''}kt`
+                  : null
+              const tempPart = metar.tempC !== undefined ? `${Math.round(metar.tempC)}°C` : null
+              const visPart = metar.visibilitySm ? `Vis ${escapeHtml(metar.visibilitySm)}sm` : null
+              const wxPart = metar.wxString ? escapeHtml(metar.wxString) : null
+              const details = [tempPart, windPart, visPart, wxPart].filter(Boolean).join(' • ')
+
+              metarBlock = `
+                <div style="margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(148, 163, 184, 0.2);">
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-weight: 700; font-size: 10px; color: ${catInfo.hex}; padding: 1px 5px; border-radius: 3px; border: 1px solid ${catInfo.hex}77; background: ${catInfo.hex}22;">${catInfo.label}</span>
+                    <span style="color: ${catInfo.hex}; font-size: 10px; font-weight: 600;">${catInfo.description}</span>
+                  </div>
+                  ${details ? `<div style="color: #cbd5e1; font-size: 10px; margin-top: 3px;">${details}</div>` : ''}
+                </div>
+              `
+            }
+
             return {
               html: `
-                <div style="font-family: ui-monospace, monospace; font-size: 11px; padding: 5px 8px; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);">
-                  <div style="font-weight: bold; color: #38bdf8; font-size: 12px;">✈ ${a.iata} - ${a.name}</div>
-                  <div style="color: #94a3b8; font-size: 10px;">${a.city}, ${a.country} (${a.icao})</div>
-                  <div style="color: #38bdf8; font-size: 10px; margin-top: 3px; font-weight: 600;">Click to filter flights</div>
+                <div style="font-family: ui-monospace, monospace; font-size: 11px; padding: 6px 9px; background: rgba(15, 23, 42, 0.96); border: 1px solid ${borderAccent}; border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);">
+                  <div style="font-weight: bold; color: #38bdf8; font-size: 12px;">✈ ${escapeHtml(iataCode)} - ${escapeHtml(airportName)}</div>
+                  ${locationLine ? `<div style="color: #94a3b8; font-size: 10px;">${locationLine}</div>` : ''}
+                  ${metarBlock}
                 </div>
               `,
+              style: {
+                backgroundColor: 'transparent',
+                padding: '0',
+                marginLeft: '12px',
+                marginTop: '12px',
+              },
             }
           }
 
@@ -360,12 +502,19 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             return {
               html: `
                 <div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.4; padding: 5px 8px; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(250, 204, 21, 0.6); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);">
-                  <div style="font-weight: 700; color: #facc15; font-size: 12px; letter-spacing: 0.02em;">${f.flightNumber}</div>
-                  <div style="color: #e2e8f0; font-weight: 500;">${odText}</div>
+                  <div style="font-weight: 700; color: #facc15; font-size: 12px; letter-spacing: 0.02em;">${escapeHtml(f.flightNumber)}</div>
+                  <div style="color: #e2e8f0; font-weight: 500;">${escapeHtml(odText)}</div>
                 </div>
               `,
+              style: {
+                backgroundColor: 'transparent',
+                padding: '0',
+                marginLeft: '12px',
+                marginTop: '12px',
+              },
             }
           }
+
           return null
         }}
       >
@@ -377,7 +526,80 @@ export const FlightMap: React.FC<FlightMapProps> = ({
           maxPitch={0}
           minZoom={1.5}
           maxZoom={12}
-        />
+        >
+          {/* Wave 2 (Rest of World): RainViewer global composite underneath US/Canada Doppler */}
+          {shouldShowGlobalRadar && globalRadarTiles && (
+            <Source
+              id="rainviewer-global-radar"
+              type="raster"
+              tiles={globalRadarTiles}
+              tileSize={256}
+              minzoom={0}
+              maxzoom={7}
+            >
+              <Layer
+                id="rainviewer-global-radar-layer"
+                type="raster"
+                paint={{
+                  'raster-opacity': mapTheme === 'light' ? 0.42 : 0.48,
+                  'raster-fade-duration': 250,
+                  'raster-resampling': 'linear',
+                }}
+              />
+            </Source>
+          )}
+          {/* Wave 1 (Immediate, US + Southern Canada): IEM NEXRAD Doppler */}
+          {showWeather && weatherVisibility.radar && (
+            <Source
+              id="iem-nexrad-radar"
+              type="raster"
+              tiles={NEXRAD_RADAR_TILES}
+              bounds={NEXRAD_BOUNDS}
+              tileSize={256}
+              minzoom={0}
+              maxzoom={12}
+            >
+              <Layer
+                id="iem-nexrad-radar-layer"
+                type="raster"
+                paint={{
+                  'raster-opacity': radarOpacity,
+                  'raster-fade-duration': 250,
+                  'raster-resampling': 'linear',
+                }}
+              />
+            </Source>
+          )}
+          {/* Wave 1 (Immediate, Central & Northern Canada): Environment Canada GeoMet */}
+          {showWeather && weatherVisibility.radar && (
+            <Source
+              id="canada-geomet-radar"
+              type="raster"
+              tiles={CANADA_GEOMET_RADAR_TILES}
+              bounds={CANADA_GEOMET_BOUNDS}
+              tileSize={256}
+              minzoom={0}
+              maxzoom={12}
+            >
+              <Layer
+                id="canada-geomet-radar-layer"
+                type="raster"
+                paint={{
+                  'raster-opacity': radarOpacity,
+                  'raster-fade-duration': 250,
+                  'raster-resampling': 'linear',
+                }}
+              />
+            </Source>
+          )}
+        </Map>
+        {showWeather && weatherVisibility.wind && weatherData?.windGrid && (
+          <WindParticleOverlay
+            windGrid={weatherData.windGrid}
+            viewState={viewState}
+            mapTheme={mapTheme}
+          />
+        )}
       </DeckGL>
     </div>
   )

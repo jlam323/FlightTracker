@@ -1,7 +1,13 @@
 import React, { useState, useMemo, useCallback } from 'react'
 import { Flight, FlightFilters, Airport, MapTheme } from './types/flight'
+import {
+  DEFAULT_WEATHER_VISIBILITY,
+  WeatherLayerType,
+  WeatherVisibilityState,
+} from './types/weather'
 import { getCookie, setCookie } from './utils/cookies'
 import { useFlightFeed } from './hooks/useFlightFeed'
+import { useWeatherFeed } from './hooks/useWeatherFeed'
 import { usePinnedFlights } from './hooks/usePinnedFlights'
 import { useBookmarkedAirports } from './hooks/useBookmarkedAirports'
 import { filterFlights } from './services/filterService'
@@ -12,6 +18,7 @@ import { FlightDetailDrawer } from './components/sidebar/FlightDetailDrawer'
 import { PinnedFlightsDrawer } from './components/sidebar/PinnedFlightsDrawer'
 import { AirportDetailDrawer } from './components/sidebar/AirportDetailDrawer'
 import { MapControls } from './components/map/MapControls'
+import { WeatherLegend } from './components/map/WeatherLegend'
 
 export const App: React.FC = () => {
   // 1. Filter State
@@ -41,6 +48,11 @@ export const App: React.FC = () => {
   const [isPinnedDrawerOpen, setIsPinnedDrawerOpen] = useState(false)
   const [forceMockMode, setForceMockMode] = useState(false)
   const [showAirportCodes, setShowAirportCodes] = useState(true)
+  // Aviation Weather Overlay: defaults to off (lazy-loaded on first toggle)
+  const [showWeather, setShowWeather] = useState(false)
+  const [weatherVisibility, setWeatherVisibility] = useState<WeatherVisibilityState>(
+    DEFAULT_WEATHER_VISIBILITY
+  )
   // Map Basemap Tile Theme: defaults to 'dark'
   const [mapTheme, setMapTheme] = useState<MapTheme>(() => {
     const saved = getCookie('flight_tracker_map_theme')
@@ -51,6 +63,17 @@ export const App: React.FC = () => {
     setShowAirportCodes(prev => !prev)
   }, [])
 
+  const handleToggleWeather = useCallback(() => {
+    setShowWeather(prev => !prev)
+  }, [])
+
+  const handleToggleWeatherCategory = useCallback((category: WeatherLayerType) => {
+    setWeatherVisibility(prev => ({
+      ...prev,
+      [category]: !prev[category],
+    }))
+  }, [])
+
   const handleToggleMapTheme = useCallback(() => {
     setMapTheme(prev => {
       const next: MapTheme = prev === 'dark' ? 'light' : 'dark'
@@ -58,6 +81,14 @@ export const App: React.FC = () => {
       return next
     })
   }, [])
+
+  // 4a. Aviation Weather Feed Hook (lazy-fetched on first toggle, auto-refreshes every 10m while on)
+  const {
+    weatherData,
+    isLoadingWeather,
+    weatherError,
+    weatherLastUpdated,
+  } = useWeatherFeed({ enabled: showWeather })
 
   // 4. Live Data Feed Hook (updates every 60s or manual refresh)
   const {
@@ -278,6 +309,9 @@ export const App: React.FC = () => {
         showAirportCodes={showAirportCodes}
         searchQuery={filters.searchQuery}
         mapTheme={mapTheme}
+        showWeather={showWeather}
+        weatherData={weatherData}
+        weatherVisibility={weatherVisibility}
       />
 
       {/* 4. Map Camera & Hub Controls */}
@@ -288,10 +322,31 @@ export const App: React.FC = () => {
         onToggleAirportCodes={handleToggleAirportCodes}
         mapTheme={mapTheme}
         onToggleMapTheme={handleToggleMapTheme}
+        showWeather={showWeather}
+        isLoadingWeather={isLoadingWeather}
+        onToggleWeather={handleToggleWeather}
         bookmarkedAirports={bookmarkedAirports}
         selectedAirportIata={selectedAirport?.iata}
         onSelectAirport={handleSelectAirport}
         onResetToAll={handleResetToAll}
+      />
+
+      {/* 4b. Bottom-Right Aviation Weather Legend (visible when Weather is toggled on) */}
+      <WeatherLegend
+        visible={showWeather}
+        isLoading={isLoadingWeather}
+        error={weatherError}
+        weatherData={weatherData}
+        lastUpdated={weatherLastUpdated}
+        visibility={weatherVisibility}
+        onToggleCategory={handleToggleWeatherCategory}
+        rightOffsetClass={
+          selectedFlight || selectedAirport
+            ? 'right-4 sm:right-[416px]'
+            : isPinnedDrawerOpen
+              ? 'right-4 sm:right-[396px]'
+              : 'right-4'
+        }
       />
 
 
