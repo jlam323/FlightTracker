@@ -38,6 +38,12 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/weather\/wind/, '/v1/forecast'),
       },
+      // Environment Canada MSC GeoMet WMS radar proxy (adds CORS headers for MapLibre)
+      '/api/weather/geomet': {
+        target: 'https://geo.weather.gc.ca',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/weather\/geomet/, '/geomet'),
+      },
       // NOAA Aviation Weather Center API proxy
       '/api/weather': {
         target: 'https://aviationweather.gov',

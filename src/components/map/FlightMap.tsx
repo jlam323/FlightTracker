@@ -38,10 +38,18 @@ const NEXRAD_RADAR_TILES = [
 const NEXRAD_BOUNDS: [number, number, number, number] = [-130, 20, -60, 50]
 
 // Wave 1 (Immediate, Central & Northern Canada): Environment Canada MSC GeoMet 1km radar
-const CANADA_GEOMET_RADAR_TILES = [
-  'https://geo.weather.gc.ca/geomet?service=WMS&version=1.3.0&request=GetMap&layers=RADAR_1KM_RRAI&styles=&format=image/png&transparent=true&width=256&height=256&crs=EPSG:3857&bbox={bbox-epsg-3857}',
-]
+// Routed through our /api/weather/geomet proxy to supply CORS headers for MapLibre WebGL fetches
 const CANADA_GEOMET_BOUNDS: [number, number, number, number] = [-142, 49, -50, 72]
+
+function getCanadaGeometRadarTiles(): string[] {
+  const baseUrl =
+    typeof window !== 'undefined'
+      ? new URL(`${import.meta.env.BASE_URL}api/weather/geomet`, window.location.href).href
+      : `${import.meta.env.BASE_URL}api/weather/geomet`
+  return [
+    `${baseUrl}?service=WMS&version=1.3.0&request=GetMap&layers=RADAR_1KM_RRAI&styles=&format=image/png&transparent=true&width=256&height=256&crs=EPSG:3857&bbox={bbox-epsg-3857}`,
+  ]
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -377,6 +385,9 @@ export const FlightMap: React.FC<FlightMapProps> = ({
     handleFlightHover,
   ])
 
+  // Stable tile array for Canada GeoMet radar (resolved against current deployment base path)
+  const canadaGeometRadarTiles = useMemo(() => getCanadaGeometRadarTiles(), [])
+
   // Stable tile array for Wave 2 global radar (RainViewer) so MapLibre doesn't reset tiles on render
   const globalRadarTiles = useMemo(
     () => (weatherData?.globalRadarTileUrl ? [weatherData.globalRadarTileUrl] : null),
@@ -575,7 +586,7 @@ export const FlightMap: React.FC<FlightMapProps> = ({
             <Source
               id="canada-geomet-radar"
               type="raster"
-              tiles={CANADA_GEOMET_RADAR_TILES}
+              tiles={canadaGeometRadarTiles}
               bounds={CANADA_GEOMET_BOUNDS}
               tileSize={256}
               minzoom={0}

@@ -6,7 +6,7 @@ import {
   WindGrid,
 } from '../types/weather'
 
-const WEATHER_API_BASE = '/api/weather'
+const WEATHER_API_BASE = `${import.meta.env.BASE_URL}api/weather`
 const RAINVIEWER_MAPS_API = 'https://api.rainviewer.com/public/weather-maps.json'
 
 interface FetchResult<T> {
