@@ -66,11 +66,21 @@ export default async function handler(req: Request): Promise<Response> {
         })
       }
 
+      const contentType = upstreamRes.headers.get('Content-Type') || ''
+      if (!contentType.toLowerCase().startsWith('image/')) {
+        return new Response(null, {
+          status: 502,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+          },
+        })
+      }
+
       const imageBuffer = await upstreamRes.arrayBuffer()
       return new Response(imageBuffer, {
         status: 200,
         headers: {
-          'Content-Type': upstreamRes.headers.get('Content-Type') || 'image/png',
+          'Content-Type': contentType,
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, OPTIONS',
           'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=120',

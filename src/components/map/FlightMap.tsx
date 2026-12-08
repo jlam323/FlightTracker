@@ -35,15 +35,24 @@ import {
 } from './layers'
 import { WindParticleOverlay } from './WindParticleOverlay'
 
-// Wave 1 (Immediate, US + Southern Canada): IEM NOAA NEXRAD Doppler mosaic
+// Wave 1 (Immediate, CONUS + Southern Ontario/BC border): IEM NOAA NEXRAD Doppler mosaic
 const NEXRAD_RADAR_TILES = [
   'https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png',
 ]
-const NEXRAD_BOUNDS: [number, number, number, number] = [-130, 20, -60, 50]
+// Trimmed at -67.5°W (eastern Maine) and 48.9°N (49th parallel tile boundary) so NEXRAD
+// never double-renders over Atlantic Canada or Western/Central Canada at z>=5.
+const NEXRAD_BOUNDS: [number, number, number, number] = [-130, 20, -67.5, 48.9]
 
-// Wave 1 (Immediate, Central & Northern Canada): Environment Canada MSC GeoMet 1km radar
-// Routed through our /api/weather/geomet proxy to supply CORS headers for MapLibre WebGL fetches
-const CANADA_GEOMET_BOUNDS: [number, number, number, number] = [-142, 49, -50, 72]
+// Wave 1 (Immediate, Canada): Environment Canada MSC GeoMet 1km radar composite
+// Routed through our /api/weather/geomet proxy to supply CORS headers for MapLibre WebGL fetches.
+// Split cleanly along the exact z>=5 Web Mercator tile boundary (48.92°N):
+// - North source (minzoom 0): covers all of Canada at tile z<=4 (single tile spans 41°–55.8°N)
+//   and Western/Central/Northern Canada (>=49°N) at tile z>=5.
+// - East source (layer minzoom 3.5 / source minzoom 5): covers Eastern Ontario, Quebec,
+//   the Maritimes, and Newfoundland (43.2°–48.9°N, east of -78.7°W) at tile z>=5 without
+//   double-fetching GeoMet tiles or overlapping Western/Midwest US NEXRAD.
+const CANADA_GEOMET_NORTH_BOUNDS: [number, number, number, number] = [-142, 49, -50, 72]
+const CANADA_GEOMET_EAST_BOUNDS: [number, number, number, number] = [-78.7, 43.2, -50, 48.9]
 
 function getCanadaGeometRadarTiles(): string[] {
   const baseUrl =
@@ -51,7 +60,7 @@ function getCanadaGeometRadarTiles(): string[] {
       ? new URL(`${import.meta.env.BASE_URL}api/weather/geomet`, window.location.href).href
       : `${import.meta.env.BASE_URL}api/weather/geomet`
   return [
-    `${baseUrl}?service=WMS&version=1.3.0&request=GetMap&layers=RADAR_1KM_RRAI&styles=&format=image/png&transparent=true&width=256&height=256&crs=EPSG:3857&bbox={bbox-epsg-3857}`,
+    `${baseUrl}?service=WMS&version=1.3.0&request=GetMap&layers=RADAR_1KM_RRAI&styles=Radar-Rain_8colors&format=image/png&transparent=true&width=256&height=256&crs=EPSG:3857&bbox={bbox-epsg-3857}`,
   ]
 }
 
@@ -585,13 +594,13 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               />
             </Source>
           )}
-          {/* Wave 1 (Immediate, Central & Northern Canada): Environment Canada GeoMet */}
+          {/* Wave 1 (Immediate, Canada North + full Canada at tile z<=4): Environment Canada GeoMet */}
           {showWeather && weatherVisibility.radar && (
             <Source
               id="canada-geomet-radar"
               type="raster"
               tiles={canadaGeometRadarTiles}
-              bounds={CANADA_GEOMET_BOUNDS}
+              bounds={CANADA_GEOMET_NORTH_BOUNDS}
               tileSize={256}
               minzoom={0}
               maxzoom={12}
@@ -599,6 +608,29 @@ export const FlightMap: React.FC<FlightMapProps> = ({
               <Layer
                 id="canada-geomet-radar-layer"
                 type="raster"
+                paint={{
+                  'raster-opacity': radarOpacity,
+                  'raster-fade-duration': 250,
+                  'raster-resampling': 'linear',
+                }}
+              />
+            </Source>
+          )}
+          {/* Wave 1 (Immediate, Eastern Ontario / Quebec / Atlantic Canada at tile z>=5): Environment Canada GeoMet */}
+          {showWeather && weatherVisibility.radar && (
+            <Source
+              id="canada-east-geomet-radar"
+              type="raster"
+              tiles={canadaGeometRadarTiles}
+              bounds={CANADA_GEOMET_EAST_BOUNDS}
+              tileSize={256}
+              minzoom={5}
+              maxzoom={12}
+            >
+              <Layer
+                id="canada-east-geomet-radar-layer"
+                type="raster"
+                minzoom={3.5}
                 paint={{
                   'raster-opacity': radarOpacity,
                   'raster-fade-duration': 250,

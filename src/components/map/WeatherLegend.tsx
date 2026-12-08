@@ -213,7 +213,7 @@ export const WeatherLegend: React.FC<WeatherLegendProps> = ({
 
       {/* Footer */}
       <div className="px-2.5 py-1.5 border-t border-white/[0.06] flex items-center justify-between text-[9px] text-neutral-500">
-        <span>NOAA • IEM • Open-Meteo</span>
+        <span>NOAA • ECCC • Open-Meteo</span>
         {error ? (
           <span className="text-rose-400 truncate max-w-[100px]" title={error}>
             Partial
