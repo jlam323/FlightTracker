@@ -362,15 +362,11 @@ export const FlightDetailDrawer: React.FC<FlightDetailDrawerProps> = ({
               <span className={`font-mono text-[11px] font-medium ${
                 flight.source === 'fr24'
                   ? 'text-emerald-400'
-                  : flight.source === 'opensky'
-                  ? 'text-sky-400'
-                  : 'text-amber-400'
+                  : 'text-sky-400'
               }`}>
                 {flight.source === 'fr24'
                   ? 'Flightradar24 Live'
-                  : flight.source === 'opensky'
-                  ? 'OpenSky ADS-B'
-                  : 'Simulated Radar'}
+                  : 'OpenSky ADS-B'}
               </span>
             </div>
           )}

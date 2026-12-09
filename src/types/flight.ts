@@ -93,6 +93,5 @@ export interface FlightFilters {
 }
 
 
-export type FlightSource = 'fr24' | 'opensky' | 'mock'
-export type DataSourceMode = 'live' | 'mock'
+export type FlightSource = 'fr24' | 'opensky'
 export type MapTheme = 'dark' | 'light'

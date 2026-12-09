@@ -8,7 +8,6 @@ import {
 
 interface UseFlightFeedOptions {
   region: 'north_america' | 'global'
-  forceMock?: boolean
   selectedFlightId?: string
   selectedAirport?: Airport | null
   pollIntervalMs?: number
@@ -16,7 +15,6 @@ interface UseFlightFeedOptions {
 
 export function useFlightFeed({
   region,
-  forceMock = false,
   selectedFlightId,
   selectedAirport,
   pollIntervalMs = 60000,
@@ -25,7 +23,6 @@ export function useFlightFeed({
   const [arcs, setArcs] = useState<FlightArc[]>([])
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
-  const [isMockMode, setIsMockMode] = useState<boolean>(forceMock)
   const [activeSource, setActiveSource] = useState<FlightSource>('fr24')
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -57,7 +54,6 @@ export function useFlightFeed({
     try {
       const response = await fetchFlightFeed(
         region,
-        forceMock,
         selectedFlightIdRef.current,
         selectedAirportRef.current
       )
@@ -66,7 +62,6 @@ export function useFlightFeed({
       setFlights(response.flights)
       setArcs(response.arcs)
       setLastUpdated(new Date(response.timestamp))
-      setIsMockMode(response.isMock)
       setActiveSource(response.source)
       setErrorMessage(response.error || null)
     } catch (err: unknown) {
@@ -76,7 +71,7 @@ export function useFlightFeed({
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [region, forceMock])
+  }, [region])
 
   useEffect(() => {
     if (selectedAirport) {
@@ -134,7 +129,6 @@ export function useFlightFeed({
     arcs,
     isLoading,
     isRefreshing,
-    isMockMode,
     activeSource,
     lastUpdated,
     errorMessage,

@@ -1,9 +1,6 @@
 import { Flight, FlightArc, FlightSource, Airport } from '../types/flight'
 import { parseRawFlight, buildFlightArcs, RawFr24Flight } from '../services/flightProcessor'
-import { getAirport } from '../data/airports'
-import { interpolateGreatCirclePoint, calculateBearing } from '../utils/geo'
 import { fetchOpenSkyFeed } from './openSkyApi'
-import { MOCK_FLIGHTS_FEED } from './mockData'
 
 // North America Bounding Box for FR24 zone feed
 // Format: maxLat,minLat,minLon,maxLon
@@ -13,85 +10,20 @@ export interface FlightFeedResponse {
   flights: Flight[]
   arcs: FlightArc[]
   timestamp: number
-  isMock: boolean
   source: FlightSource
   error?: string
 }
 
 /**
- * Simulates continuous progress for mock flights moving forward along their Great-Circle Arcs
- */
-let mockSimulationOffset = 0
-
-function getSimulatedMockFeed(): Record<string, RawFr24Flight> {
-  mockSimulationOffset += 1
-  const copy: Record<string, RawFr24Flight> = {}
-
-  let idx = 0
-  for (const [id, raw] of Object.entries(MOCK_FLIGHTS_FEED)) {
-    idx += 1
-    const cloned = [...raw] as RawFr24Flight
-    const origin = getAirport(cloned[11])
-    const dest = getAirport(cloned[12])
-
-    if (origin && dest && cloned[14] !== 1) {
-      // Stagger initial progress and smoothly advance forward along the route arc
-      const baseProgress = 0.12 + ((idx * 0.17) % 0.65)
-      const currentProgress = ((baseProgress + mockSimulationOffset * 0.006) % 0.82) + 0.08
-      const point = interpolateGreatCirclePoint(
-        origin.latitude,
-        origin.longitude,
-        dest.latitude,
-        dest.longitude,
-        currentProgress
-      )
-      const bearing = calculateBearing(
-        point.latitude,
-        point.longitude,
-        dest.latitude,
-        dest.longitude
-      )
-
-      cloned[1] = point.latitude
-      cloned[2] = point.longitude
-      cloned[3] = bearing
-    }
-
-    copy[id] = cloned
-  }
-
-  return copy
-}
-
-/**
- * Resilient multi-source flight data pipeline:
+ * Live multi-source flight data pipeline:
  * 1. Primary: Flightradar24 zone feed (rich telemetry + native origin/destination for all flights)
  * 2. Secondary: OpenSky Network (raw ADS-B state vectors with bounding box)
- * 3. Fallback: Simulated Mock Feed (offline / dev mode)
  */
 export async function fetchFlightFeed(
   region: 'north_america' | 'global' = 'north_america',
-  forceMock = false,
   highlightedFlightId?: string,
   selectedAirport?: Airport | null
 ): Promise<FlightFeedResponse> {
-  // If explicitly forced to mock mode
-  if (forceMock) {
-    const rawFeed = getSimulatedMockFeed()
-    const flights = Object.entries(rawFeed).map(([id, raw]) => {
-      const flight = parseRawFlight(id, raw)
-      flight.source = 'mock'
-      return flight
-    })
-    const arcs = buildFlightArcs(flights, highlightedFlightId)
-    return {
-      flights,
-      arcs,
-      timestamp: Date.now(),
-      isMock: true,
-      source: 'mock',
-    }
-  }
 
   // 1. Try Primary: Flightradar24 Feed
   try {
@@ -155,7 +87,6 @@ export async function fetchFlightFeed(
         flights,
         arcs,
         timestamp: Date.now(),
-        isMock: false,
         source: 'fr24',
       }
     }
@@ -172,29 +103,12 @@ export async function fetchFlightFeed(
         flights: openSkyFlights,
         arcs,
         timestamp: Date.now(),
-        isMock: false,
         source: 'opensky',
       }
     }
   } catch (openSkyErr) {
-    console.warn('[FlightFeed] Secondary OpenSky feed unavailable, activating simulated feed...', openSkyErr)
+    console.warn('[FlightFeed] Secondary OpenSky feed unavailable:', openSkyErr)
   }
 
-  // 3. Fallback: Simulated Mock Feed
-  const rawFeed = getSimulatedMockFeed()
-  const flights = Object.entries(rawFeed).map(([id, raw]) => {
-    const flight = parseRawFlight(id, raw)
-    flight.source = 'mock'
-    return flight
-  })
-  const arcs = buildFlightArcs(flights, highlightedFlightId)
-
-  return {
-    flights,
-    arcs,
-    timestamp: Date.now(),
-    isMock: true,
-    source: 'mock',
-    error: 'Live feeds unreachable, displaying simulated radar feed',
-  }
+  throw new Error('Live flight data feeds are currently unreachable')
 }

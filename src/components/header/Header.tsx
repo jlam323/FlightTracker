@@ -24,9 +24,6 @@ interface HeaderProps {
   onTogglePinnedDrawer: () => void
   isLoading: boolean
   isRefreshing: boolean
-  isMockMode: boolean
-  activeSource?: 'fr24' | 'opensky' | 'mock'
-  onToggleMockMode: () => void
   lastUpdated: Date | null
   onRefresh: () => void
 }
@@ -41,9 +38,6 @@ export const Header: React.FC<HeaderProps> = ({
   onTogglePinnedDrawer,
   isLoading,
   isRefreshing,
-  isMockMode,
-  activeSource = 'fr24',
-  onToggleMockMode,
   lastUpdated,
   onRefresh,
 }) => {
@@ -172,46 +166,8 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       </div>
 
-      {/* Right Controls: Mock Mode Toggle, Pinned, Refresh */}
+      {/* Right Controls: Last Updated, Pinned, Refresh */}
       <div className="flex items-center gap-2">
-        {/* Mock / Live Data Source Indicator & Toggle */}
-        <button
-          onClick={onToggleMockMode}
-          title={
-            isMockMode
-              ? 'Currently in Simulated Mode. Click to switch to Live ADS-B'
-              : `Active Feed: ${
-                  activeSource === 'fr24'
-                    ? 'Flightradar24'
-                    : activeSource === 'opensky'
-                    ? 'OpenSky Network'
-                    : 'Simulated'
-                }. Click to switch to Simulated Mode.`
-          }
-          className={`hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-mono tracking-tight border transition-all cursor-pointer ${
-            isMockMode
-              ? 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
-              : activeSource === 'opensky'
-              ? 'bg-sky-500/10 border-sky-500/30 text-sky-300 hover:bg-sky-500/20'
-              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
-          }`}
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              isMockMode
-                ? 'bg-amber-400'
-                : activeSource === 'opensky'
-                ? 'bg-sky-400'
-                : 'bg-emerald-400'
-            }`}
-          />
-          {isMockMode
-            ? 'SIMULATED'
-            : activeSource === 'opensky'
-            ? 'OPENSKY'
-            : 'FR24 LIVE'}
-        </button>
-
         {/* Last Updated Timestamp */}
         <div
           className="hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-mono tabular-nums bg-neutral-900/80 border border-white/[0.08] text-neutral-400"

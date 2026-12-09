@@ -46,7 +46,6 @@ export const App: React.FC = () => {
   const [selectedFlightId, setSelectedFlightId] = useState<string | null>(null)
   const [selectedAirport, setSelectedAirport] = useState<Airport | null>(null)
   const [isPinnedDrawerOpen, setIsPinnedDrawerOpen] = useState(false)
-  const [forceMockMode, setForceMockMode] = useState(false)
   const [showAirportCodes, setShowAirportCodes] = useState(true)
   // Aviation Weather Overlay: defaults to off (lazy-loaded on first toggle)
   const [showWeather, setShowWeather] = useState(false)
@@ -96,13 +95,10 @@ export const App: React.FC = () => {
     arcs,
     isLoading,
     isRefreshing,
-    isMockMode,
-    activeSource,
     lastUpdated,
     refresh,
   } = useFlightFeed({
     region: filters.region,
-    forceMock: forceMockMode,
     selectedFlightId: selectedFlightId || undefined,
     selectedAirport,
     pollIntervalMs: 60000,
@@ -275,9 +271,6 @@ export const App: React.FC = () => {
         onTogglePinnedDrawer={() => setIsPinnedDrawerOpen(prev => !prev)}
         isLoading={isLoading}
         isRefreshing={isRefreshing}
-        isMockMode={isMockMode}
-        activeSource={activeSource}
-        onToggleMockMode={() => setForceMockMode(prev => !prev)}
         lastUpdated={lastUpdated}
         onRefresh={refresh}
       />
