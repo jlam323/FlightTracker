@@ -34,9 +34,13 @@ export const MapControls: React.FC<MapControlsProps> = ({
   onResetToAll,
 }) => {
   return (
-    <div className="absolute bottom-6 left-4 z-20 flex flex-col gap-1.5">
+    <div className="absolute bottom-[calc(2rem+env(safe-area-inset-bottom))] sm:bottom-6 left-3 sm:left-4 z-20 flex flex-col gap-1.5">
       {/* Bookmarked Airport List (Includes 'All (NA)' at minimum) */}
-      <div className="flex items-center gap-1 bg-[#090a0f]/90 backdrop-blur-md p-1 rounded-md border border-white/[0.08] shadow-xl w-fit max-w-[calc(100vw-2rem)] sm:max-w-xl overflow-x-auto scrollbar-none">
+      <div
+        className={`flex items-center gap-1 bg-[#090a0f]/90 backdrop-blur-md p-1 rounded-md border border-white/[0.08] shadow-xl w-fit max-w-[calc(100vw-1.5rem)] overflow-x-auto scrollbar-none ${
+          showWeather ? 'sm:max-w-[calc(100vw-288px)] lg:max-w-xl' : 'sm:max-w-xl'
+        }`}
+      >
         {/* Minimum Option: All (NA) */}
         <button
           onClick={() => {
@@ -116,7 +120,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
               <MapPin className="w-3.5 h-3.5" />
             </button>
             {/* Custom Tooltip */}
-            <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 flex items-center gap-1.5 font-mono">
+            <div className="hidden sm:flex pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 items-center gap-1.5 font-mono">
               <span>
                 {showAirportCodes ? 'Hide Airport Codes' : 'Show Airport Codes'}
               </span>
@@ -142,7 +146,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
               )}
             </button>
             {/* Custom Tooltip */}
-            <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 flex items-center gap-1.5 font-mono">
+            <div className="hidden sm:flex pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 items-center gap-1.5 font-mono">
               <span>
                 {mapTheme === 'light' ? 'Map Tiles: Light' : 'Map Tiles: Dark'}
               </span>
@@ -169,7 +173,7 @@ export const MapControls: React.FC<MapControlsProps> = ({
               )}
             </button>
             {/* Custom Tooltip */}
-            <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 flex items-center gap-1.5 font-mono">
+            <div className="hidden sm:flex pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#0c0d12]/95 px-2 py-1 text-[11px] text-neutral-200 border border-white/[0.08] shadow-xl backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-150 z-30 items-center gap-1.5 font-mono">
               <span>
                 {isLoadingWeather
                   ? 'Loading Weather...'

@@ -259,7 +259,7 @@ export const App: React.FC = () => {
   }, [])
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 select-none">
+    <div className="relative w-full h-dvh overflow-hidden bg-slate-950 select-none">
       {/* 1. Header Toolbar */}
       <Header
         filters={filters}
@@ -335,10 +335,10 @@ export const App: React.FC = () => {
         onToggleCategory={handleToggleWeatherCategory}
         rightOffsetClass={
           selectedFlight || selectedAirport
-            ? 'right-4 sm:right-[416px]'
+            ? 'sm:right-[416px]'
             : isPinnedDrawerOpen
-              ? 'right-4 sm:right-[396px]'
-              : 'right-4'
+              ? 'sm:right-[396px]'
+              : 'sm:right-4'
         }
       />
 
